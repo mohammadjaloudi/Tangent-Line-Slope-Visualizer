@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tangent Line Slope Visualizer</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        canvas {
+            background-color: #ffffff;
+            cursor: crosshair;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans min-h-screen flex flex-col items-center p-6">
+
+    <main class="max-w-4xl w-full bg-white shadow-lg rounded-2xl p-6 md:p-8 flex flex-col gap-6">
+        <header class="text-center">
+            <h1 class="text-3xl font-extrabold text-indigo-600 mb-2">Tangent Line & Slope Visualizer</h1>
+            <p class="text-gray-500 max-w-xl mx-auto">
+                Drag the slider to see how the derivative represents the instantaneous slope at any single point on the curve.
+            </p>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            
+            <div class="flex flex-col gap-5 bg-gray-50 p-5 rounded-xl border border-gray-200 justify-between">
+                <div class="flex flex-col gap-5">
+                    <div>
+                        <label for="funcSelect" class="block text-sm font-semibold text-gray-700 mb-2">Choose a Function:</label>
+                        <select id="funcSelect" class="w-full p-2 bg-white border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="quad">f(x) = x² (Parabola)</option>
+                            <option value="cubic">f(x) = 0.5x³ - 2x (Cubic)</option>
+                            <option value="sin">f(x) = 2 · sin(x) (Wave)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="xSlider" class="block text-sm font-semibold text-gray-700 mb-2">Move X-Position:</label>
+                        <input type="range" id="xSlider" min="-4" max="4" step="0.05" value="1" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                    </div>
+                </div>
+
+                <div class="bg-indigo-50 border border-indigo-100 p-4 rounded-lg flex flex-col gap-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-500 mb-1">Live Calculus Data</h3>
+                    <div class="flex justify-between text-sm">
+                        <span class="text-gray-600">Current Point (x, y):</span>
+                        <span id="pointReadout" class="font-mono font-bold text-gray-900">(1.00, 1.00)</span>
+                    </div>
+                    <div class="flex justify-between text-sm">
+                        <span class="text-gray-600">Derivative f'(x) [Slope]:</span>
+                        <span id="slopeReadout" class="font-mono font-bold text-indigo-600 text-base">2.00</span>
+                    </div>
+                    <div class="mt-2 pt-2 border-t border-indigo-200 text-xs text-gray-500 italic text-center">
+                        Equation: y = mx + b
+                    </div>
+                </div>
+            </div>
+
+            <div class="md:col-span-2 flex justify-center items-center border border-gray-200 rounded-xl overflow-hidden shadow-inner bg-white">
+                <canvas id="graphCanvas" width="500" height="400" class="w-full h-auto"></canvas>
+            </div>
+        </div>
+
+        <footer class="border-t border-gray-100 pt-4 text-xs text-gray-400 text-center">
+            Built for High School Calculus Students • Visualizing the Limit Definition via Tangent Slopes
+        </footer>
+    </main>
+
+    <script>
+        const canvas = document.getElementById('graphCanvas');
+        const ctx = canvas.getContext('2d');
+        const funcSelect = document.getElementById('funcSelect');
+        const xSlider = document.getElementById('xSlider');
+        const pointReadout = document.getElementById('pointReadout');
+        const slopeReadout = document.getElementById('slopeReadout');
+
+        // Coordinate space mapping parameters
+        const scaleX = 50; // pixels per unit
+        const scaleY = 50; // pixels per unit
+        const centerX = canvas.width / 2;
+        const centerY = canvas.height / 2;
+
+        // Mathematical definitions for our target functions and their precise derivatives
+        const functions = {
+            quad: {
+                f: (x) => x * x,
+                df: (x) => 2 * x
+            },
+            cubic: {
+                f: (x) => 0.5 * Math.pow(x, 3) - 2 * x,
+                df: (x) => 1.5 * Math.pow(x, 2) - 2
+            },
+            sin: {
+                f: (x) => 2 * Math.sin(x),
+                df: (x) => 2 * Math.cos(x)
+            }
+        };
+
+        // Convert math coordinates to canvas pixel space
+        function toPixel(x, y) {
+            return {
+                x: centerX + x * scaleX,
+                y: centerY - y * scaleY
+            };
+        }
+
+        // Main render loop
+        function draw() {
+            // Clear board
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const activeFuncKey = funcSelect.value;
+            const currentFunc = functions[activeFuncKey];
+            const currentX = parseFloat(xSlider.value);
+            const currentY = currentFunc.f(currentX);
+            const currentSlope = currentFunc.df(currentX);
+
+            // Update DOM readouts
+            pointReadout.textContent = `(${currentX.toFixed(2)}, ${currentY.toFixed(2)})`;
+            slopeReadout.textContent = currentSlope.toFixed(2);
+
+            // 1. Draw grid lines & axes
+            ctx.strokeStyle = '#f3f4f6';
+            ctx.lineWidth = 1;
+            for (let i = -10; i <= 10; i++) {
+                // Vertical grid
+                let ptV = toPixel(i, 0);
+                ctx.beginPath();
+                ctx.moveTo(ptV.x, 0);
+                ctx.lineTo(ptV.x, canvas.height);
+                ctx.stroke();
+
+                // Horizontal grid
+                let ptH = toPixel(0, i);
+                ctx.beginPath();
+                ctx.moveTo(0, ptH.y);
+                ctx.lineTo(canvas.width, ptH.y);
+                ctx.stroke();
+            }
+
+            // Main X & Y Axis Lines
+            ctx.strokeStyle = '#9ca3af';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, centerY); ctx.lineTo(canvas.width, centerY); // X Axis
+            ctx.moveTo(centerX, 0); ctx.lineTo(centerX, canvas.height); // Y Axis
+            ctx.stroke();
+
+            // 2. Draw Function Curve
+            ctx.strokeStyle = '#4f46e5'; // Indigo
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            let started = false;
+            for (let px = 0; px < canvas.width; px++) {
+                // Reverse map pixel to math coordinate x
+                let mathX = (px - centerX) / scaleX;
+                let mathY = currentFunc.f(mathX);
+                let outPixel = toPixel(mathX, mathY);
+
+                if (outPixel.y >= 0 && outPixel.y <= canvas.height) {
+                    if (!started) {
+                        ctx.moveTo(px, outPixel.y);
+                        started = true;
+                    } else {
+                        ctx.lineTo(px, outPixel.y);
+                    }
+                }
+            }
+            ctx.stroke();
+
+            // 3. Draw Tangent Line
+            // Equation of line: y - y1 = m(x - x1) => y = m(x - x1) + y1
+            ctx.strokeStyle = '#ef4444'; // Red tangent line
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 4]); // Dashed styling to distinguish it
+            ctx.beginPath();
+            
+            let tLeftX = -10;
+            let tLeftY = currentSlope * (tLeftX - currentX) + currentY;
+            let tRightX = 10;
+            let tRightY = currentSlope * (tRightX - currentX) + currentY;
+            
+            let pLeft = toPixel(tLeftX, tLeftY);
+            let pRight = toPixel(tRightX, tRightY);
+            
+            ctx.moveTo(pLeft.x, pLeft.y);
+            ctx.lineTo(pRight.x, pRight.y);
+            ctx.stroke();
+            ctx.setLineDash([]); // Reset dash array
+
+            // 4. Draw Tangent Target Point Node
+            let activePointPixel = toPixel(currentX, currentY);
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(activePointPixel.x, activePointPixel.y, 6, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            // Outer ring highlighting the point node
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(activePointPixel.x, activePointPixel.y, 6, 0, 2 * Math.PI);
+            ctx.stroke();
+        }
+
+        // Attach UI listeners to trigger instant rerenders
+        xSlider.addEventListener('input', draw);
+        funcSelect.addEventListener('change', () => {
+            xSlider.value = 0; // Reset slider position to center on function change
+            draw();
+        });
+
+        // Run baseline render state on init
+        draw();
+    </script>
+</body>
+</html>
